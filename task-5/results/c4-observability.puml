@@ -1,0 +1,54 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Container Diagram: TradeWare with Observability
+
+Person(warehouse, "Сотрудник склада", "Загружает CSV")
+Person(devops, "DevOps / Backend", "Смотрит дашборды и алерты")
+
+System_Boundary(tradeware, "TradeWare Platform") {
+    Container(web, "ERP Web UI", "Angular", "Интерфейс склада")
+    Container(monolith, "ERP Monolith", "Java 11 / WildFly", "Онлайн-API, приём CSV")
+    Container(batch, "Spring Batch Service", "Spring Boot / Java 11", "ETL-обработка CSV")
+    ContainerDb(appDb, "Application DB", "PostgreSQL", "Номенклатура, справочники, BATCH_*")
+    Container_Ext(gcs, "GCS", "Google Cloud Storage", "CSV-файлы")
+}
+
+System_Boundary(observability, "Observability Stack") {
+    Container(prom, "Prometheus", "TSDB", "Сбор метрик")
+    Container(alertmanager, "Alertmanager", "Alert routing", "Slack / Email")
+    Container(grafana, "Grafana", "UI", "Дашборды метрик и логов")
+    Container(loki, "Loki", "Log store", "Агрегация логов")
+    Container(promtail, "Promtail", "DaemonSet", "Сбор логов подов")
+    Container(otel, "OpenTelemetry Collector", "OTel Collector", "Приём трасс")
+    Container(postgresExporter, "postgres_exporter", "Exporter", "Метрики PostgreSQL")
+    Container(kubeState, "kube-state-metrics", "Exporter", "Метрики K8s")
+}
+
+Rel(warehouse, web, "Загружает CSV")
+Rel(web, monolith, "POST /upload", "HTTP")
+Rel(monolith, gcs, "Сохраняет файл")
+Rel(monolith, batch, "POST /jobs/import", "REST")
+Rel(batch, gcs, "ItemReader читает")
+Rel(batch, appDb, "ItemWriter пишет")
+Rel(monolith, appDb, "Читает справочники")
+
+Rel(batch, prom, "Micrometer /actuator/prometheus", "HTTP scrape")
+Rel(monolith, prom, "WildFly /metrics", "HTTP scrape")
+Rel(postgresExporter, appDb, "SQL-запросы")
+Rel(postgresExporter, prom, "Метрики", "HTTP scrape")
+Rel(kubeState, prom, "Метрики K8s", "HTTP scrape")
+
+Rel(prom, alertmanager, "Alerts", "HTTP")
+Rel(alertmanager, devops, "Slack / Email", "Notification")
+
+Rel(batch, otel, "Трассы (OTLP)", "gRPC/HTTP")
+Rel(monolith, otel, "Трассы (OTLP)", "gRPC/HTTP")
+Rel(otel, grafana, "Трассы (Tempo/Jaeger)", "API")
+
+Rel(promtail, loki, "Логи", "HTTP")
+Rel(loki, grafana, "Logs", "API")
+Rel(prom, grafana, "Метрики", "API")
+Rel(grafana, devops, "Дашборды", "UI")
+
+@enduml

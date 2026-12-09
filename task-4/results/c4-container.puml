@@ -1,0 +1,27 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Containers: Spring Batch ETL Service
+
+Person(warehouse, "Сотрудник склада")
+
+Container(web, "ERP Web UI", "Angular", "Загрузка CSV")
+Container(monolith, "ERP Monolith", "Java 11 / WildFly", "Онлайн-API, приём файлов")
+Container(batchApp, "Spring Batch Service", "Spring Boot / Java 11", "JobLauncher, Reader/Processor/Writer")
+ContainerDb(jobRepo, "JobRepository", "PostgreSQL schema batch", "BATCH_JOB_*, BATCH_STEP_*")
+ContainerDb(appDb, "Application DB", "PostgreSQL", "Номенклатура, справочники")
+Container_Ext(gcs, "GCS", "CSV-файлы")
+Container_Ext(prom, "Prometheus", "Метрики")
+Container_Ext(elk, "ELK", "Логи")
+
+Rel(warehouse, web, "Загружает CSV")
+Rel(web, monolith, "POST /upload", "HTTP")
+Rel(monolith, gcs, "Сохраняет файл")
+Rel(monolith, batchApp, "POST /jobs/import", "REST")
+Rel(batchApp, gcs, "ItemReader читает")
+Rel(batchApp, appDb, "ItemProcessor: справочники")
+Rel(batchApp, appDb, "ItemWriter: батчевый INSERT")
+Rel(batchApp, jobRepo, "JobRepository: состояние")
+Rel(batchApp, prom, "Micrometer")
+Rel(batchApp, elk, "Logback → JSON")
+@enduml

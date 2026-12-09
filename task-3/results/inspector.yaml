@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-inspector
+spec:
+  containers:
+    - name: pvc-inspector
+      image: busybox
+      command: ["sh", "-c", "ls -la /data && head -5 /data/*.csv"]
+      volumeMounts:
+        - name: output
+          mountPath: /data
+  volumes:
+    - name: output
+      persistentVolumeClaim:
+        claimName: export-output
+  restartPolicy: Never
