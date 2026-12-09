@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS shipments (
+                                             id          SERIAL PRIMARY KEY,
+                                             order_id    VARCHAR(64)   NOT NULL,
+                                             driver_id   VARCHAR(64)   NOT NULL,
+                                             vehicle_id  VARCHAR(64)   NOT NULL,
+                                             client_id   VARCHAR(64)   NOT NULL,
+                                             status      VARCHAR(32)   NOT NULL,
+                                             created_at  TIMESTAMP     NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO shipments (order_id, driver_id, vehicle_id, client_id, status)
+    SELECT
+        'ord-' || g,
+        'drv-' || (g % 5),
+        'veh-' || (g % 3),
+        'cli-' || (g % 10),
+        (ARRAY['new','in_transit','delivered','cancelled'])[1 + (g % 4)]
+    FROM generate_series(1, 1000) g;
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15
+          imagePullPolicy: Never
+          env:
+            - name: POSTGRES_USER
+              value: shipping
+            - name: POSTGRES_PASSWORD
+              value: shipping
+            - name: POSTGRES_DB
+              value: shipping
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

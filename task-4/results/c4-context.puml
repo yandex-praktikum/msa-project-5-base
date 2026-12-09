@@ -1,0 +1,24 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title System Context: TradeWare with Spring Batch
+
+Person(warehouse, "Сотрудник склада", "Загружает CSV с остатками")
+Person(partner, "Партнёр / логистика", "Читает актуальные остатки через API")
+Person(analyst, "Аналитик", "Смотрит дашборды")
+
+System(erp, "ERP Монолит", "Java 11 / WildFly. UI, приём файлов, онлайн-API")
+System(batch, "Spring Batch ETL Service", "Chunk-based обработка CSV, retry, skip, JobRepository")
+SystemDb(postgres, "PostgreSQL", "Номенклатура, справочники, BATCH_* таблицы")
+System_Ext(gcs, "Google Cloud Storage", "Хранилище CSV-файлов")
+System_Ext(monitoring, "Monitoring", "Prometheus + Grafana + ELK")
+
+Rel(warehouse, erp, "Загружает CSV через UI")
+Rel(partner, erp, "Читает остатки через API")
+Rel(analyst, monitoring, "Смотрит метрики")
+Rel(erp, gcs, "Сохраняет файл")
+Rel(erp, batch, "Триггерит job", "REST / K8s Job")
+Rel(batch, gcs, "Читает CSV")
+Rel(batch, postgres, "Читает справочники, пишет остатки, ведёт BATCH_*")
+Rel(batch, monitoring, "Отдаёт метрики и логи")
+@enduml

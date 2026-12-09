@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: shipments-exporter
+spec:
+  schedule: "0 20 * * *"            # каждый день в 20:00
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2               # до 2 ретраев при падении
+      ttlSecondsAfterFinished: 3600 # удалить Job через час
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: exporter
+              image: shipments-exporter:latest
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: DB_HOST
+                  value: postgres
+                - name: DB_PORT
+                  value: "5432"
+                - name: DB_NAME
+                  value: shipping
+                - name: DB_USER
+                  value: shipping
+                - name: DB_PASSWORD
+                  value: shipping
+                - name: TABLE
+                  value: shipments
+                - name: OUTPUT_DIR
+                  value: /data
+              volumeMounts:
+                - name: output
+                  mountPath: /data
+              resources:
+                requests:
+                  memory: "128Mi"
+                  cpu: "100m"
+                limits:
+                  memory: "256Mi"
+          volumes:
+            - name: output
+              persistentVolumeClaim:
+                claimName: export-output
